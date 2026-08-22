@@ -11956,22 +11956,39 @@ class Mx {
   }
   playAudio(e) {
     if (!(!this.outputAudioCtx || !this.outputGainNode)) try {
+      if (this.outputAudioCtx.state === "suspended") {
+        this.outputAudioCtx.resume().catch(() => {});
+      }
       this.setState("speaking");
-      const t = atob(e),
-        a = this.outputAudioCtx.createBuffer(1, Math.floor(t.length / 2), 24e3),
-        r = a.getChannelData(0);
-      for (let d = 0; d < r.length; d++) {
-        let f = t.charCodeAt(d * 2) | t.charCodeAt(d * 2 + 1) << 8;
-        f >= 32768 && (f -= 65536), r[d] = f / 32768
+      const t = atob(e);
+      const numSamples = Math.floor(t.length / 2);
+      if (numSamples <= 0) return;
+      const a = this.outputAudioCtx.createBuffer(1, numSamples, 24000);
+      const r = a.getChannelData(0);
+      for (let d = 0; d < numSamples; d++) {
+        let f = t.charCodeAt(d * 2) | (t.charCodeAt(d * 2 + 1) << 8);
+        if (f >= 32768) f -= 65536;
+        r[d] = f / 32768;
       }
       const l = this.outputAudioCtx.createBufferSource();
-      l.buffer = a, l.connect(this.outputGainNode);
+      l.buffer = a;
+      l.connect(this.outputGainNode);
       const u = this.outputAudioCtx.currentTime;
-      this.nextStartTime < u && (this.nextStartTime = u + .03), l.start(this.nextStartTime), this.nextStartTime += a.duration, this.activeSources.add(l), l.onended = () => {
-        this.activeSources.delete(l), !this.activeSources.size && this.currentState === "speaking" && this.setState("listening")
+      if (this.nextStartTime < u) {
+        this.nextStartTime = u + 0.05;
       }
+      l.start(this.nextStartTime);
+      this.nextStartTime += a.duration;
+      this.activeSources.add(l);
+      l.onended = () => {
+        this.activeSources.delete(l);
+        if (!this.activeSources.size && this.currentState === "speaking") {
+          this.nextStartTime = 0;
+          this.setState("listening");
+        }
+      };
     } catch (t) {
-      this.onError(this.friendlyError(t))
+      this.onError(this.friendlyError(t));
     }
   }
   stopSpeaking() {
@@ -51053,8 +51070,7 @@ function ZL({
             className: "space-y-4",
             children: [b.jsx("div", {
               className: "text-[10px] font-mono uppercase tracking-widest text-slate-500",
-              children: "Gemini Voice & Microphone"
-            }), b.jsxs("div", {
+              children: "Gemini Voice & Microphone"            }), b.jsxs("div", {
               className: "space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4",
               children: [b.jsxs("div", {
                 className: "flex items-center justify-between gap-3",

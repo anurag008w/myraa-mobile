@@ -28,10 +28,8 @@
 
     addListener(eventName, callback) {
       if (!eventName || !callback) return Promise.resolve({ remove: () => {} });
-      if (!this.listeners[eventName]) {
-        this.listeners[eventName] = [];
-      }
-      this.listeners[eventName].push(callback);
+      // Strictly maintain only 1 active callback per eventName to eliminate any possibility of audio echo
+      this.listeners[eventName] = [callback];
       return Promise.resolve({
         remove: async () => {
           this.removeListener(eventName, callback);
@@ -119,6 +117,14 @@
         }
 
         localStorage.setItem(STORAGE_KEY, candidate);
+        localStorage.setItem("myraa_gemini_key_v1", candidate);
+        try {
+          const p = JSON.parse(localStorage.getItem("myraa_secure_mobile") || "{}");
+          p.gemini_key_v1 = candidate;
+          p.setup_complete = true;
+          p.gemini_validated = true;
+          localStorage.setItem("myraa_secure_mobile", JSON.stringify(p));
+        } catch (e) {}
         localStorage.setItem(STORAGE_VALIDATED, "true");
         localStorage.setItem(STORAGE_SETUP, "true");
 
@@ -189,7 +195,13 @@
     startGemini(options) {
       const prompt = options?.systemInstruction || "";
       const tools = options?.tools || [];
-      const apiKey = localStorage.getItem(STORAGE_KEY);
+      let apiKey = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("myraa_gemini_key_v1");
+      if (!apiKey) {
+        try {
+          const p = JSON.parse(localStorage.getItem("myraa_secure_mobile") || "{}");
+          apiKey = p.gemini_key_v1;
+        } catch (e) {}
+      }
 
       if (!apiKey) {
         return Promise.reject(new Error("No Gemini API key configured."));
@@ -220,14 +232,8 @@
         };
 
         this.geminiSocket.onopen = () => {
-          console.log("[MYRAA Bridge] Gemini WebSocket opened. Sending setup...");
+          console.log("[MYRAA Bridge] Gemini WebSocket opened. Sending setup handshake...");
           this.geminiSocket.send(JSON.stringify(setupPayload));
-          this.geminiReady = true;
-          // Emit connected status immediately so UI transitions to listening
-          this.notifyListeners("geminiMessage", {
-            type: "status",
-            status: "connected"
-          });
         };
 
         this.geminiSocket.onmessage = (event) => {
@@ -247,9 +253,19 @@
           });
         };
 
-        this.geminiSocket.onclose = () => {
+        this.geminiSocket.onclose = (event) => {
+          console.log("[MYRAA Bridge] Gemini WebSocket closed:", event?.code, event?.reason);
           this.geminiReady = false;
           this.geminiSocket = null;
+          if (event && event.code !== 1000) {
+            const reason = event.reason || "Connection closed by Google servers.";
+            const isKeyError = event.code === 1007 || /API key|leak|invalid|credential|unauthorized/i.test(reason);
+            this.notifyListeners("geminiMessage", {
+              type: "error",
+              error: reason,
+              code: isKeyError ? "INVALID_API_KEY" : "CONNECTION_CLOSED"
+            });
+          }
         };
 
         return Promise.resolve({ ok: true });
@@ -261,6 +277,7 @@
     handleGeminiMessage(rawText) {
       try {
         const msg = JSON.parse(rawText);
+        console.log("[MYRAA Bridge] Inbound Gemini payload:", msg);
 
         if (msg.error) {
           console.error("[MYRAA Bridge] Gemini Server Error:", msg.error);
@@ -355,12 +372,12 @@
     }
 
     sendGeminiAudio(options) {
-      if (!this.geminiSocket || this.geminiSocket.readyState !== WebSocket.OPEN) return Promise.resolve();
+      if (!this.geminiSocket || this.geminiSocket.readyState !== WebSocket.OPEN || !this.geminiReady) return Promise.resolve();
       const base64 = options?.base64 || "";
       if (base64) {
         this.geminiSocket.send(JSON.stringify({
           realtimeInput: {
-            mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: base64 }]
+            audio: { mimeType: "audio/pcm;rate=16000", data: base64 }
           }
         }));
       }
@@ -368,12 +385,12 @@
     }
 
     sendGeminiVideo(options) {
-      if (!this.geminiSocket || this.geminiSocket.readyState !== WebSocket.OPEN) return Promise.resolve();
+      if (!this.geminiSocket || this.geminiSocket.readyState !== WebSocket.OPEN || !this.geminiReady) return Promise.resolve();
       const base64 = options?.base64 || "";
       if (base64) {
         this.geminiSocket.send(JSON.stringify({
           realtimeInput: {
-            mediaChunks: [{ mimeType: "image/jpeg", data: base64 }]
+            video: { mimeType: "image/jpeg", data: base64 }
           }
         }));
       }
@@ -431,7 +448,13 @@
 
     async consolidateMemories(options) {
       const prompt = options?.prompt || "";
-      const apiKey = localStorage.getItem(STORAGE_KEY);
+      let apiKey = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("myraa_gemini_key_v1");
+      if (!apiKey) {
+        try {
+          const p = JSON.parse(localStorage.getItem("myraa_secure_mobile") || "{}");
+          apiKey = p.gemini_key_v1;
+        } catch (e) {}
+      }
       if (!apiKey) return { json: "{}" };
 
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
