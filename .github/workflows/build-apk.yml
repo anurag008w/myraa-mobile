@@ -9,6 +9,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   patch-apk:
     name: "🔨 Patch Original APK with Optimizations"
@@ -121,16 +124,16 @@ jobs:
           path: MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
           retention-days: 90
 
-      - name: "🏷️ Create GitHub Release (On Version Tag)"
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: "🏷️ Create or Update GitHub Release"
         uses: softprops/action-gh-release@v1
         with:
+          tag_name: "v1.0.3"
+          name: "MYRAA v1.0.3 — Optimized Mobile Build"
           files: MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
-          name: "MYRAA ${{ github.ref_name }} — Optimized Mobile Build"
           body: |
-            ## 🚀 MYRAA Mobile APK — Patched & Optimized Build
+            ## 🚀 MYRAA Mobile APK — Patched & Optimized Build (v1.0.3)
 
-            ### ✨ Included Features:
+            ### ✨ What's Included:
             - **⚡ 3D Character ON/OFF Switch**: Settings → Character tab (Ultra-smooth 0% lag mode).
             - **🕐 Live Date & Time Awareness**: Automatic temporal context (Day, Date, Time, Year) in all Gemini sessions.
             - **📱 Screen Share Native Bridge**: MediaProjection screen capture.
