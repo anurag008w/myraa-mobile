@@ -51519,39 +51519,51 @@ function tU() {
     _ = async () => {
       $(null);
       try {
-        if (To.isNativePlatform() && window.Capacitor?.Plugins?.MyraaNative?.startScreenCapture) {
-          const res = await window.Capacitor.Plugins.MyraaNative.startScreenCapture();
-          if (res && res.ok) {
-            a(!0);
-            l(!1);
-            return;
+        let Q = null;
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function") {
+          try {
+            Q = await navigator.mediaDevices.getDisplayMedia({
+              video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 5 } },
+              audio: false
+            });
+          } catch (err) {
+            if (err.name === "NotAllowedError") return;
+            console.warn("getDisplayMedia fallback:", err);
           }
         }
-        const Q = await navigator.mediaDevices.getDisplayMedia({
-          video: {
-            width: {
-              ideal: 1280
-            },
-            height: {
-              ideal: 720
-            },
-            frameRate: {
-              ideal: 5
-            }
-          },
-          audio: !1
-        });
+        if (!Q && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
+          Q = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        }
+        if (!Q) {
+          throw new Error("Visual stream capture is not supported on this device.");
+        }
         f.current = Q;
         const J = document.createElement("video");
-        J.srcObject = Q, J.muted = !0, J.playsInline = !0, J.play().catch(Me => console.error("Video play warning:", Me)), h.current = J, a(!0), l(!1), Q.getVideoTracks()[0].onended = () => {
-          v()
-        }, y.current && clearInterval(y.current), y.current = setInterval(() => {
-          E()
-        }, 2e3), setTimeout(() => {
-          E()
-        }, 500)
+        J.srcObject = Q;
+        J.muted = true;
+        J.playsInline = true;
+        await J.play().catch(Me => console.error("Video play warning:", Me));
+        h.current = J;
+        a(true);
+        l(false);
+        Q.getVideoTracks()[0].onended = () => {
+          v();
+        };
+        if (y.current) clearInterval(y.current);
+        y.current = setInterval(() => {
+          E();
+        }, 2000);
+        setTimeout(() => {
+          E();
+        }, 500);
       } catch (Q) {
-        console.error("Screen sharing permission declined or missing API:", Q), Q.name !== "NotAllowedError" && $(`Could not capture screen: ${Q.message||Q}`)
+        console.error("Visual streaming error:", Q);
+        if (Q.name !== "NotAllowedError") {
+          $(`Vision: ${Q.message || Q}`);
+        }
       }
     }, v = () => {
       y.current && (clearInterval(y.current), y.current = null), f.current && (f.current.getTracks().forEach(Q => {
