@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: "📥 Checkout Repository"
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: "☕ Set up JDK 17"
         uses: actions/setup-java@v4
@@ -124,21 +126,20 @@ jobs:
           path: MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
           retention-days: 90
 
-      - name: "🏷️ Create or Update GitHub Release"
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: "v1.0.3"
-          name: "MYRAA v1.0.3 — Optimized Mobile Build"
-          files: MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
-          body: |
-            ## 🚀 MYRAA Mobile APK — Patched & Optimized Build (v1.0.3)
-
-            ### ✨ What's Included:
-            - **⚡ 3D Character ON/OFF Switch**: Settings → Character tab (Ultra-smooth 0% lag mode).
-            - **🕐 Live Date & Time Awareness**: Automatic temporal context (Day, Date, Time, Year) in all Gemini sessions.
-            - **📱 Screen Share Native Bridge**: MediaProjection screen capture.
-            - **🎙️ 100% Original Tools & Voice**: All 39 Android actions and Gemini Live streaming voice.
-          draft: false
-          prerelease: false
+      - name: "🏷️ Publish Official GitHub Release (via gh CLI)"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Delete existing release/tag if present so clean release is made
+          gh release delete v1.0.3 --yes 2>/dev/null || true
+          
+          # Create fresh release with APK attached
+          gh release create v1.0.3 MYRAA-Mobile-OPTIMIZED-v1.0.3.apk \
+            --title "MYRAA v1.0.3 — Optimized Mobile Build" \
+            --notes "## 🚀 MYRAA Mobile APK — Patched & Optimized Build (v1.0.3)
+
+          ### ✨ Included Features:
+          - **⚡ 3D Character ON/OFF Switch**: Settings → Character tab (Ultra-smooth 0% lag mode).
+          - **🕐 Live Date & Time Awareness**: Automatic temporal context (Day, Date, Time, Year) in all Gemini sessions.
+          - **📱 Screen Share Native Bridge**: MediaProjection screen capture.
+          - **🎙️ 100% Original Tools & Voice**: All 39 Android actions and Gemini Live streaming voice."
