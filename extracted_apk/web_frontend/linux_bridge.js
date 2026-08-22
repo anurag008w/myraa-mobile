@@ -262,7 +262,18 @@
       try {
         const msg = JSON.parse(rawText);
 
+        if (msg.error) {
+          console.error("[MYRAA Bridge] Gemini Server Error:", msg.error);
+          this.notifyListeners("geminiMessage", {
+            type: "error",
+            error: msg.error.message || "Gemini Live API Error",
+            code: msg.error.code === 400 || (msg.error.message && msg.error.message.includes("API key")) ? "INVALID_API_KEY" : "API_ERROR"
+          });
+          return;
+        }
+
         if (msg.setupComplete || msg.setup_complete) {
+          console.log("[MYRAA Bridge] Gemini Setup Complete! Ready for conversation.");
           this.geminiReady = true;
           this.notifyListeners("geminiMessage", {
             type: "status",
@@ -368,7 +379,13 @@
       const text = (options?.text || "").trim();
       if (text && this.geminiSocket && this.geminiSocket.readyState === WebSocket.OPEN) {
         this.geminiSocket.send(JSON.stringify({
-          realtimeInput: { text: text }
+          clientContent: {
+            turns: [{
+              role: "user",
+              parts: [{ text: text }]
+            }],
+            turnComplete: true
+          }
         }));
         this.notifyListeners("geminiMessage", {
           type: "transcription",
