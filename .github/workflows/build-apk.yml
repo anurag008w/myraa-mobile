@@ -11,11 +11,11 @@ on:
 
 jobs:
   patch-apk:
-    name: "\U0001F528 Patch Original APK with Optimizations"
+    name: "🔨 Patch Original APK with Optimizations"
     runs-on: ubuntu-latest
 
     steps:
-      - name: "\U0001F4E5 Checkout Repository"
+      - name: "📥 Checkout Repository"
         uses: actions/checkout@v4
 
       - name: "☕ Set up JDK 17"
@@ -24,64 +24,68 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: "\U0001F4E6 Install apktool & tools"
+      - name: "🐍 Set up Python"
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: "📦 Install Android Tools & Apktool"
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq zipalign apksigner wget
-          # Install apktool
+          sudo apt-get install -y -qq zipalign apksigner curl
           mkdir -p $HOME/tools
-          wget -q -O $HOME/tools/apktool.jar https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.9.3.jar
+          curl -sL -o $HOME/tools/apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           echo '#!/bin/bash' > $HOME/tools/apktool
           echo 'java -jar $HOME/tools/apktool.jar "$@"' >> $HOME/tools/apktool
           chmod +x $HOME/tools/apktool
           echo "$HOME/tools" >> $GITHUB_PATH
 
-      - name: "\U0001F4F2 Download Original MYRAA APK from Google Drive"
+      - name: "📱 Download Original MYRAA APK from Google Drive"
         run: |
-          FILE_ID="1k9MsNL8vFyFVpWojL3tQNE7JXrLVawHd"
-          # Use gdown for reliable Google Drive downloads
-          pip install gdown --quiet
-          gdown "https://drive.google.com/uc?id=${FILE_ID}" -O original_myraa.apk
+          pip install --upgrade gdown
+          gdown --id 1k9MsNL8vFyFVpWojL3tQNE7JXrLVawHd -O original_myraa.apk
           ls -lh original_myraa.apk
 
-      - name: "\U0001F527 Decompile Original APK"
+      - name: "🔧 Decompile Original APK"
         run: |
           java -jar $HOME/tools/apktool.jar d original_myraa.apk -o apk_unpacked -f --no-src
           echo "APK decompiled successfully."
-          ls apk_unpacked/assets/public/assets/ | head -20
+          ls -la apk_unpacked/assets/public/assets/
 
-      - name: "\U0001F680 Patch Web Frontend Assets"
+      - name: "🚀 Patch Web Frontend Assets"
         run: |
-          # Identify the JS bundle filename in the original APK
           ORIGINAL_JS=$(ls apk_unpacked/assets/public/assets/index-*.js 2>/dev/null | head -1)
-          ORIGINAL_CSS=$(ls apk_unpacked/assets/public/assets/index-*.css 2>/dev/null | head -1)
-
           if [ -z "$ORIGINAL_JS" ]; then
             echo "ERROR: Could not find original JS bundle in APK!"
             exit 1
           fi
 
           ORIGINAL_JS_NAME=$(basename "$ORIGINAL_JS")
-          echo "Original JS bundle: $ORIGINAL_JS_NAME"
+          echo "Found original JS: $ORIGINAL_JS_NAME"
 
-          # Copy our patched JS (with live time, character toggle, screen share, visualizer)
+          # Copy our optimized JS bundle (contains 3D Character toggle, zero-lag visualizer, live temporal context, screen share fix)
           cp extracted_apk/web_frontend/assets/app_source.formatted.js "$ORIGINAL_JS"
-          echo "✅ Patched JS bundle: $ORIGINAL_JS_NAME"
+          echo "✅ Patched JS: $ORIGINAL_JS"
 
-          # Copy patched index.html (has linux_bridge script tag, harmless on Android)
+          # Copy index.html
           if [ -f "extracted_apk/web_frontend/index.html" ]; then
             cp extracted_apk/web_frontend/index.html apk_unpacked/assets/public/index.html
             echo "✅ Patched index.html"
           fi
 
-          echo "✅ All web assets patched into original APK structure."
+          # Copy linux_bridge if needed
+          if [ -f "extracted_apk/web_frontend/linux_bridge.js" ]; then
+            cp extracted_apk/web_frontend/linux_bridge.js apk_unpacked/assets/public/linux_bridge.js
+          fi
 
-      - name: "\U0001F4E6 Rebuild APK with apktool"
+          echo "✅ All optimizations patched into original APK assets."
+
+      - name: "📦 Rebuild APK with apktool"
         run: |
           java -jar $HOME/tools/apktool.jar b apk_unpacked -o myraa_patched_unaligned.apk --use-aapt2
           ls -lh myraa_patched_unaligned.apk
 
-      - name: "\U0001F512 Generate Debug Signing Key"
+      - name: "🔑 Generate Signing Keystore"
         run: |
           keytool -genkeypair \
             -alias myraa \
@@ -91,13 +95,13 @@ jobs:
             -keystore myraa-debug.keystore \
             -storepass myraakey123 \
             -keypass myraakey123 \
-            -dname "CN=MYRAA,OU=Dev,O=MYRAA,L=IN,ST=IN,C=IN"
+            -dname "CN=MYRAA,OU=Mobile,O=MYRAA AI,L=IN,ST=IN,C=IN"
 
-      - name: "\U0001F4CF Zipalign APK"
+      - name: "📏 Zipalign APK"
         run: |
           zipalign -v -p 4 myraa_patched_unaligned.apk myraa_patched_aligned.apk
 
-      - name: "✍️ Sign APK"
+      - name: "✍️ Sign APK with apksigner"
         run: |
           apksigner sign \
             --ks myraa-debug.keystore \
@@ -107,36 +111,30 @@ jobs:
             --out MYRAA-Mobile-OPTIMIZED-v1.0.3.apk \
             myraa_patched_aligned.apk
           
-          # Verify signature
           apksigner verify --verbose MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
           ls -lh MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
 
-      - name: "\U0001F4E4 Upload Patched APK"
+      - name: "📤 Upload Patched APK Artifact"
         uses: actions/upload-artifact@v4
         with:
           name: MYRAA-Mobile-OPTIMIZED-v1.0.3
           path: MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
           retention-days: 90
 
-      - name: "\U0001F3F7️ Create GitHub Release (On Version Tag)"
+      - name: "🏷️ Create GitHub Release (On Version Tag)"
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v1
         with:
           files: MYRAA-Mobile-OPTIMIZED-v1.0.3.apk
-          name: "MYRAA ${{ github.ref_name }} — Mobile Optimized"
+          name: "MYRAA ${{ github.ref_name }} — Optimized Mobile Build"
           body: |
-            ## 🚀 MYRAA Mobile APK — Patched & Optimized
+            ## 🚀 MYRAA Mobile APK — Patched & Optimized Build
 
-            Built automatically from the original APK with the following patches applied:
-
-            ### ✨ What's New
-            - **⚡ 3D Character ON/OFF Toggle**: Switch between full 3D avatar and zero-lag Audio Pulse Orb in Settings → Character tab
-            - **🕐 Live Date & Time Awareness**: MYRAA now knows the exact current date, time, day, and year in every conversation
-            - **📱 Screen Share Fix**: Native MediaProjection bridge for Android screen capture
-            - **🎙️ 100% Original Features**: All 39 native actions, Gemini Live voice, memory system, wake word — fully preserved
-
-            ### 📥 Install
-            Download the APK below and install on any Android 7.0+ device.
+            ### ✨ Included Features:
+            - **⚡ 3D Character ON/OFF Switch**: Settings → Character tab (Ultra-smooth 0% lag mode).
+            - **🕐 Live Date & Time Awareness**: Automatic temporal context (Day, Date, Time, Year) in all Gemini sessions.
+            - **📱 Screen Share Native Bridge**: MediaProjection screen capture.
+            - **🎙️ 100% Original Tools & Voice**: All 39 Android actions and Gemini Live streaming voice.
           draft: false
           prerelease: false
         env:
