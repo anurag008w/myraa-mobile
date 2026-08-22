@@ -1,0 +1,12 @@
+*.apk
+android/
+extracted_apk/android_source/
+extracted_apk/raw_apk/
+extracted_apk/web_frontend/characters/
+extracted_apk/web_frontend/*.mp4
+tools/
+node_modules/
+build_output/
+*.log
+*.keystore
+.DS_Store
