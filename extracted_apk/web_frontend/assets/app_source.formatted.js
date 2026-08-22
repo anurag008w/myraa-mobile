@@ -51491,7 +51491,7 @@ class eU {
 }
 
 function tU() {
-  const [i, e] = te.useState("disconnected"), [t, a] = te.useState(!1), [r, l] = te.useState(!1), [u, d] = te.useState(!0), f = te.useRef(null), h = te.useRef(null), m = te.useRef(null), y = te.useRef(null), x = te.useRef(!1), S = te.useRef(!0), T = te.useRef("disconnected");
+  const [i, e] = te.useState("disconnected"), [t, a] = te.useState(!1), [r, l] = te.useState(!1), [u, d] = te.useState(!0), [pv, setPv] = te.useState(!0), f = te.useRef(null), h = te.useRef(null), m = te.useRef(null), y = te.useRef(null), x = te.useRef(!1), S = te.useRef(!0), T = te.useRef("disconnected");
   te.useEffect(() => {
     x.current = r
   }, [r]), te.useEffect(() => {
@@ -52237,7 +52237,7 @@ function tU() {
         })]
       })
     }), b.jsx(li, {
-      children: t && b.jsxs(cn.div, {
+      children: t && pv && b.jsxs(cn.div, {
         initial: {
           opacity: 0,
           scale: .85,
@@ -52265,9 +52265,9 @@ function tU() {
               children: r ? "SCREEN VISION PAUSED" : "SCREEN VISION ACTIVE"
             })]
           }), b.jsx("button", {
-            onClick: v,
+            onClick: () => setPv(!1),
             className: "text-slate-400 hover:text-white transition-colors duration-150 p-1 rounded-lg hover:bg-white/5 cursor-pointer",
-            title: "Stop Sharing",
+            title: "Hide Preview (Sharing Stays Active)",
             children: b.jsx(sa, {
               size: 14
             })
