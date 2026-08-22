@@ -279,6 +279,11 @@
             type: "status",
             status: "connected"
           });
+          if (this.pendingQueue && this.pendingQueue.length) {
+            for (const t of this.pendingQueue.splice(0)) {
+              this.sendGeminiText({ text: t });
+            }
+          }
         }
 
         const serverContent = msg.serverContent || msg.server_content;
@@ -377,7 +382,8 @@
 
     sendGeminiText(options) {
       const text = (options?.text || "").trim();
-      if (text && this.geminiSocket && this.geminiSocket.readyState === WebSocket.OPEN) {
+      if (!text) return Promise.resolve();
+      if (this.geminiSocket && this.geminiSocket.readyState === WebSocket.OPEN && this.geminiReady) {
         this.geminiSocket.send(JSON.stringify({
           clientContent: {
             turns: [{
@@ -392,6 +398,9 @@
           role: "user",
           text: text
         });
+      } else {
+        this.pendingQueue = this.pendingQueue || [];
+        this.pendingQueue.push(text);
       }
       return Promise.resolve();
     }

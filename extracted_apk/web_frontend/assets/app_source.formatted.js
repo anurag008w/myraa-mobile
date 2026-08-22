@@ -11856,9 +11856,12 @@ class Mx {
   }
   sendText(e) {
     const t = e.trim();
-    t && (this.activated && this.currentState !== "connecting" ? sn.sendGeminiText({
-      text: t
-    }) : this.pendingText.push(t))
+    if (t) {
+      this.onTranscription?.("user", t);
+      this.activated && this.currentState !== "connecting" ? sn.sendGeminiText({
+        text: t
+      }) : this.pendingText.push(t);
+    }
   }
   async connect(e = !0) {
     if (!this.activated) {
